@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Database, Copy, Check, Download, RefreshCw } from 'lucide-react';
 import { generateMockRecords, exportToSqlInsert } from '../utils/mockGenerator';
 import type { MockTemplate } from '../utils/mockGenerator';
@@ -8,25 +8,29 @@ export const MockGeneratorTool: React.FC = () => {
   const [count, setCount] = useState<number>(10);
   const [format, setFormat] = useState<'json' | 'sql'>('json');
   const [tableName, setTableName] = useState('users');
-  const [records, setRecords] = useState<Record<string, unknown>[]>([]);
-  const [outputContent, setOutputContent] = useState('');
+  const [records, setRecords] = useState<Record<string, unknown>[]>(() => generateMockRecords('users', 10));
   const [copied, setCopied] = useState(false);
 
-  const handleGenerate = () => {
-    const data = generateMockRecords(template, count);
-    setRecords(data);
+  const handleTemplateChange = (newTemplate: MockTemplate) => {
+    setTemplate(newTemplate);
+    setTableName(newTemplate.toLowerCase());
+    setRecords(generateMockRecords(newTemplate, count));
   };
 
-  useEffect(() => {
-    handleGenerate();
-  }, [template, count]);
+  const handleCountChange = (newCount: number) => {
+    setCount(newCount);
+    setRecords(generateMockRecords(template, newCount));
+  };
 
-  useEffect(() => {
+  const handleRegenerate = () => {
+    setRecords(generateMockRecords(template, count));
+  };
+
+  const outputContent = useMemo(() => {
     if (format === 'json') {
-      setOutputContent(JSON.stringify(records, null, 2));
-    } else {
-      setOutputContent(exportToSqlInsert(tableName || 'records', records));
+      return JSON.stringify(records, null, 2);
     }
+    return exportToSqlInsert(tableName || 'records', records);
   }, [records, format, tableName]);
 
   const handleCopy = () => {
@@ -62,7 +66,7 @@ export const MockGeneratorTool: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', gap: '8px' }}>
-          <button className="btn btn-secondary" onClick={handleGenerate}>
+          <button className="btn btn-secondary" onClick={handleRegenerate}>
             <RefreshCw size={14} /> Regenerate
           </button>
           <button className="btn btn-secondary" onClick={handleDownload}>
@@ -86,10 +90,7 @@ export const MockGeneratorTool: React.FC = () => {
                 key={t}
                 className={`btn btn-secondary ${template === t ? 'btn-active' : ''}`}
                 style={{ fontSize: '0.78rem' }}
-                onClick={() => {
-                  setTemplate(t);
-                  setTableName(t.toLowerCase());
-                }}
+                onClick={() => handleTemplateChange(t)}
               >
                 {t === 'serverLogs' ? 'Server Logs' : t.charAt(0).toUpperCase() + t.slice(1)}
               </button>
@@ -104,7 +105,7 @@ export const MockGeneratorTool: React.FC = () => {
                 key={c}
                 className={`btn btn-secondary ${count === c ? 'btn-active' : ''}`}
                 style={{ fontSize: '0.78rem', padding: '4px 10px' }}
-                onClick={() => setCount(c)}
+                onClick={() => handleCountChange(c)}
               >
                 {c}
               </button>

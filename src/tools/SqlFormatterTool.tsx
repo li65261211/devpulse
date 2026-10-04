@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Database, Copy, Check, Sparkles, RefreshCw, Minimize2 } from 'lucide-react';
 import { formatSql, minifySql } from '../utils/sqlFormatter';
 
@@ -6,17 +6,20 @@ const SAMPLE_SQL = `select u.id, u.username, u.email, count(o.id) as total_order
 
 export const SqlFormatterTool: React.FC = () => {
   const [inputSql, setInputSql] = useState(SAMPLE_SQL);
-  const [outputSql, setOutputSql] = useState('');
+  const [isMinified, setIsMinified] = useState(false);
   const [uppercaseKeywords, setUppercaseKeywords] = useState(true);
   const [indentSpaces, setIndentSpaces] = useState(2);
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    setOutputSql(formatSql(inputSql, { uppercaseKeywords, indentSpaces }));
-  }, [inputSql, uppercaseKeywords, indentSpaces]);
+  const outputSql = React.useMemo(() => {
+    if (isMinified) {
+      return minifySql(inputSql);
+    }
+    return formatSql(inputSql, { uppercaseKeywords, indentSpaces });
+  }, [inputSql, uppercaseKeywords, indentSpaces, isMinified]);
 
   const handleMinify = () => {
-    setOutputSql(minifySql(inputSql));
+    setIsMinified(true);
   };
 
   const handleCopy = () => {
@@ -47,7 +50,7 @@ export const SqlFormatterTool: React.FC = () => {
           </button>
           <button
             className="btn btn-secondary"
-            onClick={() => setOutputSql(formatSql(inputSql, { uppercaseKeywords, indentSpaces }))}
+            onClick={() => setIsMinified(false)}
           >
             <RefreshCw size={14} /> Re-Format
           </button>

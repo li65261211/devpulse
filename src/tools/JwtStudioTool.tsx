@@ -1,7 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { KeyRound, ShieldAlert, ShieldCheck, Check, Copy, Sparkles } from 'lucide-react';
 import { parseJwt, verifyJwtHs256 } from '../utils/jwt';
-import type { JwtParsed } from '../utils/jwt';
 
 // Sample JWT with exp and iat
 const SAMPLE_JWT =
@@ -12,16 +11,16 @@ const SAMPLE_JWT =
 export const JwtStudioTool: React.FC = () => {
   const [tokenInput, setTokenInput] = useState(SAMPLE_JWT);
   const [secretKey, setSecretKey] = useState('super-secret-key-123');
-  const [parsed, setParsed] = useState<JwtParsed>(() => parseJwt(SAMPLE_JWT));
   const [isSigValid, setIsSigValid] = useState<boolean | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
   const [copiedSection, setCopiedSection] = useState<string | null>(null);
 
-  useEffect(() => {
-    const res = parseJwt(tokenInput);
-    setParsed(res);
+  const parsed = useMemo(() => parseJwt(tokenInput), [tokenInput]);
+
+  const handleTokenChange = (val: string) => {
+    setTokenInput(val);
     setIsSigValid(null);
-  }, [tokenInput]);
+  };
 
   const handleVerify = async () => {
     if (!tokenInput.trim() || !secretKey) return;
@@ -57,7 +56,7 @@ export const JwtStudioTool: React.FC = () => {
           </div>
         </div>
 
-        <button className="btn btn-secondary" onClick={() => setTokenInput(SAMPLE_JWT)}>
+        <button className="btn btn-secondary" onClick={() => handleTokenChange(SAMPLE_JWT)}>
           <Sparkles size={14} /> Load Sample Token
         </button>
       </div>
@@ -68,14 +67,14 @@ export const JwtStudioTool: React.FC = () => {
           <div className="panel" style={{ flex: 1 }}>
             <div className="panel-header">
               <span className="panel-title">Encoded Token (Raw JWT)</span>
-              <button className="btn btn-ghost" onClick={() => setTokenInput('')}>
+              <button className="btn btn-ghost" onClick={() => handleTokenChange('')}>
                 Clear
               </button>
             </div>
             <textarea
               className="code-editor"
               value={tokenInput}
-              onChange={(e) => setTokenInput(e.target.value)}
+              onChange={(e) => handleTokenChange(e.target.value)}
               placeholder="Paste eyJhbGciOiJIUzI1Ni... here"
               spellCheck={false}
               style={{ wordBreak: 'break-all', fontSize: '0.85rem' }}

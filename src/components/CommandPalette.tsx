@@ -9,18 +9,14 @@ interface CommandPaletteProps {
   onSelectTool: (id: ToolId) => void;
 }
 
-export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose, onSelectTool }) => {
+const CommandPaletteModal: React.FC<Omit<CommandPaletteProps, 'isOpen'>> = ({ onClose, onSelectTool }) => {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      setQuery('');
-      setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 50);
-    }
-  }, [isOpen]);
+    inputRef.current?.focus();
+  }, []);
 
   const filtered = TOOLS_LIST.filter((tool) => {
     const q = query.toLowerCase().trim();
@@ -48,8 +44,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose,
       }
     }
   };
-
-  if (!isOpen) return null;
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -108,4 +102,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose,
       </div>
     </div>
   );
+};
+
+export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose, onSelectTool }) => {
+  if (!isOpen) return null;
+  return <CommandPaletteModal onClose={onClose} onSelectTool={onSelectTool} />;
 };

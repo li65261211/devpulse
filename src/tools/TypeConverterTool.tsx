@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Copy, Check, Code2, ArrowRightLeft, Sparkles, RefreshCw } from 'lucide-react';
 import { convertJson } from '../utils/typeConverter';
 
@@ -27,24 +27,21 @@ export const TypeConverterTool: React.FC = () => {
   const [inputJson, setInputJson] = useState(SAMPLE_JSON);
   const [targetLang, setTargetLang] = useState<'typescript' | 'go' | 'rust' | 'pydantic' | 'sql'>('typescript');
   const [rootName, setRootName] = useState('UserProfile');
-  const [outputCode, setOutputCode] = useState('');
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [formatError, setFormatError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
+  const { outputCode, conversionError } = React.useMemo(() => {
     if (!inputJson.trim()) {
-      setOutputCode('');
-      setErrorMsg(null);
-      return;
+      return { outputCode: '', conversionError: null };
     }
     const res = convertJson(inputJson, targetLang, rootName || 'RootModel');
-    if (res.error) {
-      setErrorMsg(res.error);
-    } else {
-      setErrorMsg(null);
-      setOutputCode(res.output);
-    }
+    return {
+      outputCode: res.output || '',
+      conversionError: res.error || null,
+    };
   }, [inputJson, targetLang, rootName]);
+
+  const errorMsg = formatError || conversionError;
 
   const handleCopy = () => {
     if (!outputCode) return;
@@ -57,9 +54,9 @@ export const TypeConverterTool: React.FC = () => {
     try {
       const parsed = JSON.parse(inputJson);
       setInputJson(JSON.stringify(parsed, null, 2));
-      setErrorMsg(null);
+      setFormatError(null);
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : 'Invalid JSON');
+      setFormatError(e instanceof Error ? e.message : 'Invalid JSON');
     }
   };
 
@@ -67,9 +64,9 @@ export const TypeConverterTool: React.FC = () => {
     try {
       const parsed = JSON.parse(inputJson);
       setInputJson(JSON.stringify(parsed));
-      setErrorMsg(null);
+      setFormatError(null);
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : 'Invalid JSON');
+      setFormatError(e instanceof Error ? e.message : 'Invalid JSON');
     }
   };
 

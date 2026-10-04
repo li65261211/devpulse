@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Binary, Copy, Check, RefreshCw, Key } from 'lucide-react';
 import {
   encodeBase64,
@@ -15,46 +15,56 @@ export const CryptoCodecTool: React.FC = () => {
   const [inputText, setInputText] = useState('Hello DevPulse 🚀 • 开发者通用工具箱');
   const [mode, setMode] = useState<'base64' | 'url' | 'hashes' | 'generator'>('base64');
 
-  // Outputs
-  const [b64Encoded, setB64Encoded] = useState('');
-  const [b64Decoded, setB64Decoded] = useState('');
-  const [urlEncoded, setUrlEncoded] = useState('');
-  const [urlDecoded, setUrlDecoded] = useState('');
+  // Outputs (synchronously derived via useMemo)
+  const b64Encoded = useMemo(() => {
+    try {
+      return encodeBase64(inputText);
+    } catch {
+      return 'Error encoding Base64';
+    }
+  }, [inputText]);
 
-  // Hashes
-  const [md5Hash, setMd5Hash] = useState('');
+  const b64Decoded = useMemo(() => {
+    try {
+      return decodeBase64(inputText);
+    } catch {
+      return 'Input is not valid Base64';
+    }
+  }, [inputText]);
+
+  const urlEncoded = useMemo(() => encodeUrl(inputText), [inputText]);
+  const urlDecoded = useMemo(() => decodeUrl(inputText), [inputText]);
+
+  // Synchronous MD5
+  const md5Hash = useMemo(() => simpleMd5(inputText), [inputText]);
+
+  // Asynchronous Web Crypto Hashes
   const [sha1Hash, setSha1Hash] = useState('');
   const [sha256Hash, setSha256Hash] = useState('');
   const [sha512Hash, setSha512Hash] = useState('');
 
-  // Generators
-  const [uuidList, setUuidList] = useState<string[]>([]);
-  const [secretKey, setSecretKey] = useState('');
+  // Generators initialized via lazy initializers
+  const [uuidList, setUuidList] = useState<string[]>(() => Array.from({ length: 4 }, () => generateUuidV4()));
+  const [secretKey, setSecretKey] = useState(() => generateRandomSecret(32));
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
-    // Base64
-    try {
-      setB64Encoded(encodeBase64(inputText));
-    } catch {
-      setB64Encoded('Error encoding Base64');
-    }
-    try {
-      setB64Decoded(decodeBase64(inputText));
-    } catch {
-      setB64Decoded('Input is not valid Base64');
-    }
-
-    // URL
-    setUrlEncoded(encodeUrl(inputText));
-    setUrlDecoded(decodeUrl(inputText));
-
-    // Hashes
-    setMd5Hash(simpleMd5(inputText));
-    hashString('SHA-1', inputText).then(setSha1Hash);
-    hashString('SHA-256', inputText).then(setSha256Hash);
-    hashString('SHA-512', inputText).then(setSha512Hash);
+    let isCurrent = true;
+    Promise.all([
+      hashString('SHA-1', inputText),
+      hashString('SHA-256', inputText),
+      hashString('SHA-512', inputText),
+    ]).then(([sha1, sha256, sha512]) => {
+      if (isCurrent) {
+        setSha1Hash(sha1);
+        setSha256Hash(sha256);
+        setSha512Hash(sha512);
+      }
+    });
+    return () => {
+      isCurrent = false;
+    };
   }, [inputText]);
 
   const handleGenerateKeys = () => {
@@ -62,10 +72,6 @@ export const CryptoCodecTool: React.FC = () => {
     setUuidList(ids);
     setSecretKey(generateRandomSecret(32));
   };
-
-  useEffect(() => {
-    handleGenerateKeys();
-  }, []);
 
   const copyVal = (val: string, keyName: string) => {
     navigator.clipboard.writeText(val);

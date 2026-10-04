@@ -7,9 +7,9 @@ import {
 } from '../utils/timestampHelper';
 
 export const TimestampMatrixTool: React.FC = () => {
-  const [currentMs, setCurrentMs] = useState(Date.now());
+  const [currentMs, setCurrentMs] = useState(() => Date.now());
   const [isLive, setIsLive] = useState(true);
-  const [inputVal, setInputVal] = useState(String(Math.floor(Date.now() / 1000)));
+  const [inputVal, setInputVal] = useState(() => String(Math.floor(Date.now() / 1000)));
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // Live timer tick
@@ -22,8 +22,8 @@ export const TimestampMatrixTool: React.FC = () => {
   }, [isLive]);
 
   const targetDate = useMemo(() => {
-    return parseTimestampInput(inputVal) || new Date();
-  }, [inputVal]);
+    return parseTimestampInput(inputVal) || new Date(currentMs);
+  }, [inputVal, currentMs]);
 
   const tzMatrix = useMemo(() => {
     return getTimezoneMatrix(targetDate);

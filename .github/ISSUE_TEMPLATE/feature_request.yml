@@ -1,0 +1,29 @@
+name: 🚀 Tool or Feature Request
+description: Suggest a new developer tool or capability for DevPulse
+title: "[Feature]: "
+labels: ["enhancement", "new-tool"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping make DevPulse better! Please describe the tool or improvement you have in mind.
+  - type: input
+    id: tool-name
+    attributes:
+      label: Tool Name
+      description: What is the name of the tool or feature?
+      placeholder: e.g. Protobuf to TypeScript, YAML to JSON, etc.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem & Pain Point
+      description: What daily developer friction does this tool solve?
+    validations:
+      required: true
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: Proposed Solution & Input/Output
+      description: Describe what the user inputs and what the output should look like.
