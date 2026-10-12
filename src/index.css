@@ -1,3 +1,19 @@
+/* Self-hosted fonts (replaces Google Fonts CDN to honor the zero-leakage promise) */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('./assets/fonts/Inter-var-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('./assets/fonts/JetBrainsMono-var-latin.woff2') format('woff2');
+}
+
 :root {
   --bg-app: #080b11;
   --bg-sidebar: #0d121d;
