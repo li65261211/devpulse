@@ -42,7 +42,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeToolId, onSelectTool }) 
   const dataTools = TOOLS_LIST.filter((t) => t.category === 'data');
 
   const renderGroup = (title: string, groupIcon: React.ReactNode, tools: typeof TOOLS_LIST) => (
-    <div style={{ marginBottom: '14px' }}>
+    <nav style={{ marginBottom: '14px' }} aria-label={title}>
       <div className="nav-group-title" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
         {groupIcon}
         <span>{title}</span>
@@ -50,13 +50,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeToolId, onSelectTool }) 
       {tools.map((tool) => {
         const isActive = tool.id === activeToolId;
         return (
-          <div
+          <button
             key={tool.id}
+            type="button"
             className={`nav-item ${isActive ? 'active' : ''}`}
             onClick={() => onSelectTool(tool.id)}
+            aria-current={isActive ? 'page' : undefined}
+            title={tool.description}
           >
             {ICONS_MAP[tool.id]}
-            <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'left' }}>
               {tool.name}
             </span>
             {tool.badge && (
@@ -73,14 +76,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeToolId, onSelectTool }) 
                 {tool.badge}
               </span>
             )}
-          </div>
+          </button>
         );
       })}
-    </div>
+    </nav>
   );
 
   return (
-    <aside className="sidebar">
+    <aside className="sidebar" role="navigation" aria-label="Tool navigation">
       {renderGroup('Contracts & Code', <FileCode2 size={13} />, codeTools)}
       {renderGroup('Syntax & Time', <Layers size={13} />, syntaxTools)}
       {renderGroup('Security & Crypto', <Shield size={13} />, secTools)}
@@ -88,7 +91,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeToolId, onSelectTool }) 
 
       <div style={{ marginTop: 'auto', padding: '12px 10px', borderTop: '1px solid var(--border-subtle)', fontSize: '0.74rem', color: 'var(--text-dim)' }}>
         <p>⚡ 100% Client-Side Sandbox</p>
-        <p style={{ marginTop: '3px' }}>Press <span style={{ color: 'var(--text-muted)' }}>Ctrl+K</span> to switch</p>
+        <p style={{ marginTop: '3px' }}>Press <kbd style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '0.72rem' }}>Ctrl+K</kbd> to switch</p>
       </div>
     </aside>
   );

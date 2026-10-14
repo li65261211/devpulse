@@ -559,3 +559,26 @@ body {
   from { transform: translateY(12px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
+
+/* Loading Spinner for Lazy Components */
+.loading-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--border-subtle);
+  border-top-color: var(--accent-cyan);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Button reset for semantic nav-items */
+button.nav-item {
+  background: none;
+  border: 1px solid transparent;
+  font: inherit;
+  width: 100%;
+}
+
