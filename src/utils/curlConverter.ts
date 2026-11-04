@@ -1,4 +1,5 @@
 // cURL Command Parser and Multi-Language Code Generator
+import { encodeBase64 } from './crypto';
 
 export interface ParsedCurl {
   url: string;
@@ -86,7 +87,7 @@ export function toFetch(parsed: ParsedCurl): string {
 
   const headers = { ...parsed.headers };
   if (parsed.auth) {
-    headers['Authorization'] = `Basic ${btoa(`${parsed.auth.username}:${parsed.auth.password || ''}`)}`;
+    headers['Authorization'] = `Basic ${encodeBase64(`${parsed.auth.username}:${parsed.auth.password || ''}`)}`;
   }
 
   if (Object.keys(headers).length > 0) {

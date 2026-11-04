@@ -7,6 +7,21 @@ export interface ConvertOptions {
   targetLang: TargetLang;
 }
 
+const RUST_KEYWORDS = new Set([
+  'as', 'break', 'const', 'continue', 'crate', 'else', 'enum', 'extern',
+  'false', 'fn', 'for', 'if', 'impl', 'in', 'let', 'loop', 'match', 'mod',
+  'move', 'mut', 'pub', 'ref', 'return', 'self', 'Self', 'static', 'struct',
+  'super', 'trait', 'true', 'type', 'unsafe', 'use', 'where', 'while',
+  'async', 'await', 'dyn', 'try'
+]);
+
+const PYTHON_KEYWORDS = new Set([
+  'False', 'None', 'True', 'and', 'as', 'assert', 'async', 'await', 'break',
+  'class', 'continue', 'def', 'del', 'elif', 'else', 'except', 'finally',
+  'for', 'from', 'global', 'if', 'import', 'in', 'is', 'lambda', 'nonlocal',
+  'not', 'or', 'pass', 'raise', 'return', 'try', 'while', 'with', 'yield'
+]);
+
 function capitalize(str: string): string {
   if (!str) return '';
   return str.charAt(0).toUpperCase() + str.slice(1);
@@ -14,9 +29,12 @@ function capitalize(str: string): string {
 
 function toSnakeCase(str: string): string {
   return str
+    .replace(/[- \t]+/g, '_')
     .replace(/([A-Z])/g, '_$1')
     .toLowerCase()
-    .replace(/^_/, '');
+    .replace(/_+/g, '_')
+    .replace(/^_/, '')
+    .replace(/_$/, '');
 }
 
 function toCamelCase(str: string): string {
@@ -25,6 +43,47 @@ function toCamelCase(str: string): string {
       .replace('-', '')
       .replace('_', '');
   });
+}
+
+function toValidTsProperty(key: string): string {
+  if (/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key)) {
+    return key;
+  }
+  return JSON.stringify(key);
+}
+
+function toValidGoIdentifier(str: string): string {
+  const cleaned = toCamelCase(str).replace(/[^a-zA-Z0-9]/g, '');
+  const cap = capitalize(cleaned);
+  if (!cap) return 'Field';
+  if (/^[0-9]/.test(cap)) return `Field${cap}`;
+  return cap;
+}
+
+function toValidRustIdentifier(key: string): { ident: string; renameAttr?: string } {
+  let snake = toSnakeCase(key).replace(/[^a-z0-9_]/g, '_');
+  if (/^[0-9]/.test(snake)) snake = `field_${snake}`;
+  if (!snake) snake = 'field';
+
+  const isKw = RUST_KEYWORDS.has(snake);
+  const ident = isKw ? `r#${snake}` : snake;
+  const renameAttr = (snake !== key) ? `#[serde(rename = ${JSON.stringify(key)})]` : undefined;
+
+  return { ident, renameAttr };
+}
+
+function toValidPythonIdentifier(key: string): { ident: string; alias?: string } {
+  let snake = toSnakeCase(key).replace(/[^a-z0-9_]/g, '_');
+  if (/^[0-9]/.test(snake)) snake = `field_${snake}`;
+  if (!snake) snake = 'field';
+
+  if (PYTHON_KEYWORDS.has(snake)) {
+    return { ident: `${snake}_`, alias: key };
+  }
+  if (snake !== key) {
+    return { ident: snake, alias: key };
+  }
+  return { ident: snake };
 }
 
 function inferType(val: unknown): string {
@@ -43,7 +102,7 @@ export function jsonToTypeScript(jsonObj: unknown, rootName = 'Root'): string {
   const processed = new Set<string>();
 
   function generateInterface(name: string, obj: Record<string, unknown>): string {
-    const pascalName = capitalize(name);
+    const pascalName = capitalize(toValidGoIdentifier(name));
     if (processed.has(pascalName)) return pascalName;
     processed.add(pascalName);
 
@@ -69,7 +128,7 @@ export function jsonToTypeScript(jsonObj: unknown, rootName = 'Root'): string {
         } else {
           const elemType = inferType(arr[0]);
           if (elemType === 'object' && arr[0] !== null) {
-            const nestedName = `${pascalName}${capitalize(key)}Item`;
+            const nestedName = `${pascalName}${capitalize(toValidGoIdentifier(key))}Item`;
             generateInterface(nestedName, arr[0] as Record<string, unknown>);
             tsType = `${nestedName}[]`;
           } else if (elemType === 'integer' || elemType === 'float') {
@@ -79,12 +138,12 @@ export function jsonToTypeScript(jsonObj: unknown, rootName = 'Root'): string {
           }
         }
       } else if (type === 'object' && value !== null) {
-        const nestedName = `${pascalName}${capitalize(key)}`;
+        const nestedName = `${pascalName}${capitalize(toValidGoIdentifier(key))}`;
         generateInterface(nestedName, value as Record<string, unknown>);
         tsType = nestedName;
       }
 
-      lines.push(`  ${key}: ${tsType};`);
+      lines.push(`  ${toValidTsProperty(key)}: ${tsType};`);
     }
 
     lines.push(`}`);
@@ -114,7 +173,7 @@ export function jsonToGo(jsonObj: unknown, rootName = 'Root'): string {
   const processed = new Set<string>();
 
   function generateStruct(name: string, obj: Record<string, unknown>): string {
-    const structName = capitalize(toCamelCase(name));
+    const structName = capitalize(toValidGoIdentifier(name));
     if (processed.has(structName)) return structName;
     processed.add(structName);
 
@@ -122,7 +181,7 @@ export function jsonToGo(jsonObj: unknown, rootName = 'Root'): string {
     fields.push(`type ${structName} struct {`);
 
     for (const [key, value] of Object.entries(obj)) {
-      const fieldName = capitalize(toCamelCase(key));
+      const fieldName = toValidGoIdentifier(key);
       const type = inferType(value);
       let goType = 'any';
 
@@ -143,7 +202,7 @@ export function jsonToGo(jsonObj: unknown, rootName = 'Root'): string {
         } else {
           const elemType = inferType(arr[0]);
           if (elemType === 'object' && arr[0] !== null) {
-            const nested = `${structName}${capitalize(toCamelCase(key))}Item`;
+            const nested = `${structName}${toValidGoIdentifier(key)}Item`;
             generateStruct(nested, arr[0] as Record<string, unknown>);
             goType = `[]${nested}`;
           } else if (elemType === 'integer') {
@@ -157,12 +216,12 @@ export function jsonToGo(jsonObj: unknown, rootName = 'Root'): string {
           }
         }
       } else if (type === 'object' && value !== null) {
-        const nested = `${structName}${capitalize(toCamelCase(key))}`;
+        const nested = `${structName}${toValidGoIdentifier(key)}`;
         generateStruct(nested, value as Record<string, unknown>);
         goType = nested;
       }
 
-      fields.push(`\t${fieldName.padEnd(16)} ${goType.padEnd(16)} \`json:"${key}" db:"${toSnakeCase(key)}"\``);
+      fields.push(`\t${fieldName.padEnd(16)} ${goType.padEnd(16)} \`json:"${key.replace(/"/g, '\\"')}" db:"${toSnakeCase(key)}"\``);
     }
 
     fields.push(`}`);
@@ -190,17 +249,16 @@ export function jsonToRust(jsonObj: unknown, rootName = 'Root'): string {
   const processed = new Set<string>();
 
   function generateStruct(name: string, obj: Record<string, unknown>): string {
-    const structName = capitalize(toCamelCase(name));
+    const structName = capitalize(toValidGoIdentifier(name));
     if (processed.has(structName)) return structName;
     processed.add(structName);
 
     const fields: string[] = [];
     fields.push(`#[derive(Default, Debug, Clone, PartialEq, Serialize, Deserialize)]`);
-    fields.push(`#[serde(rename_all = "camelCase")]`);
     fields.push(`pub struct ${structName} {`);
 
     for (const [key, value] of Object.entries(obj)) {
-      const snakeField = toSnakeCase(key);
+      const { ident, renameAttr } = toValidRustIdentifier(key);
       const type = inferType(value);
       let rustType = 'serde_json::Value';
 
@@ -221,7 +279,7 @@ export function jsonToRust(jsonObj: unknown, rootName = 'Root'): string {
         } else {
           const elemType = inferType(arr[0]);
           if (elemType === 'object' && arr[0] !== null) {
-            const nested = `${structName}${capitalize(toCamelCase(key))}Item`;
+            const nested = `${structName}${capitalize(toValidGoIdentifier(key))}Item`;
             generateStruct(nested, arr[0] as Record<string, unknown>);
             rustType = `Vec<${nested}>`;
           } else if (elemType === 'integer') {
@@ -235,12 +293,15 @@ export function jsonToRust(jsonObj: unknown, rootName = 'Root'): string {
           }
         }
       } else if (type === 'object' && value !== null) {
-        const nested = `${structName}${capitalize(toCamelCase(key))}`;
+        const nested = `${structName}${capitalize(toValidGoIdentifier(key))}`;
         generateStruct(nested, value as Record<string, unknown>);
         rustType = nested;
       }
 
-      fields.push(`    pub ${snakeField}: ${rustType},`);
+      if (renameAttr) {
+        fields.push(`    ${renameAttr}`);
+      }
+      fields.push(`    pub ${ident}: ${rustType},`);
     }
 
     fields.push(`}`);
@@ -261,7 +322,7 @@ export function jsonToPydantic(jsonObj: unknown, rootName = 'RootModel'): string
   const processed = new Set<string>();
 
   function generateModel(name: string, obj: Record<string, unknown>): string {
-    const modelName = capitalize(toCamelCase(name));
+    const modelName = capitalize(toValidGoIdentifier(name));
     if (processed.has(modelName)) return modelName;
     processed.add(modelName);
 
@@ -274,6 +335,7 @@ export function jsonToPydantic(jsonObj: unknown, rootName = 'RootModel'): string
     }
 
     for (const [key, value] of entries) {
+      const { ident, alias } = toValidPythonIdentifier(key);
       const type = inferType(value);
       let pyType = 'Any';
 
@@ -294,7 +356,7 @@ export function jsonToPydantic(jsonObj: unknown, rootName = 'RootModel'): string
         } else {
           const elem = inferType(arr[0]);
           if (elem === 'object' && arr[0] !== null) {
-            const nested = `${modelName}${capitalize(toCamelCase(key))}Item`;
+            const nested = `${modelName}${capitalize(toValidGoIdentifier(key))}Item`;
             generateModel(nested, arr[0] as Record<string, unknown>);
             pyType = `List[${nested}]`;
           } else if (elem === 'integer') {
@@ -308,12 +370,22 @@ export function jsonToPydantic(jsonObj: unknown, rootName = 'RootModel'): string
           }
         }
       } else if (type === 'object' && value !== null) {
-        const nested = `${modelName}${capitalize(toCamelCase(key))}`;
+        const nested = `${modelName}${capitalize(toValidGoIdentifier(key))}`;
         generateModel(nested, value as Record<string, unknown>);
         pyType = nested;
       }
 
-      fields.push(`    ${toSnakeCase(key)}: ${pyType}`);
+      if (alias) {
+        if (type === 'null') {
+          fields.push(`    ${ident}: Optional[str] = Field(default=None, alias=${JSON.stringify(alias)})`);
+        } else if (type === 'array' && (value as unknown[]).length === 0) {
+          fields.push(`    ${ident}: List[Any] = Field(default_factory=list, alias=${JSON.stringify(alias)})`);
+        } else {
+          fields.push(`    ${ident}: ${pyType} = Field(alias=${JSON.stringify(alias)})`);
+        }
+      } else {
+        fields.push(`    ${ident}: ${pyType}`);
+      }
     }
 
     models.push(fields.join('\n'));
@@ -324,7 +396,7 @@ export function jsonToPydantic(jsonObj: unknown, rootName = 'RootModel'): string
     generateModel(rootName, jsonObj as Record<string, unknown>);
   }
 
-  return `from typing import List, Optional, Any\nfrom pydantic import BaseModel\n\n` + models.join('\n\n');
+  return `from typing import List, Optional, Any\nfrom pydantic import BaseModel, Field\n\n` + models.join('\n\n');
 }
 
 // 5. SQL DDL Generator
@@ -339,7 +411,7 @@ export function jsonToSQL(jsonObj: unknown, tableName = 'records'): string {
   lines.push(`  \`id\` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,`);
 
   for (const [key, value] of Object.entries(targetObj as Record<string, unknown>)) {
-    const colName = toSnakeCase(key);
+    const colName = toSnakeCase(key).replace(/`/g, '');
     if (colName === 'id') continue;
     const type = inferType(value);
     let sqlCol = 'VARCHAR(255) NULL';

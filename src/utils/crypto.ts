@@ -35,7 +35,7 @@ export async function hashString(algorithm: 'SHA-1' | 'SHA-256' | 'SHA-384' | 'S
   return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// Simple JS MD5 simulation for non-cryptographic checksum
+// Fast JS MD5 implementation with full UTF-8 Unicode support
 export function simpleMd5(string: string): string {
   function rotateLeft(lValue: number, iShiftBits: number) {
     return (lValue << iShiftBits) | (lValue >>> (32 - iShiftBits));
@@ -76,48 +76,55 @@ export function simpleMd5(string: string): string {
     return addUnsigned(rotateLeft(a, s), b);
   }
 
-  function convertToWordArray(string: string) {
-    let lWordCount;
-    const lMessageLength = string.length;
+  function convertBytesToWordArray(bytes: Uint8Array): number[] {
+    const lMessageLength = bytes.length;
     const lNumberOfWords_temp1 = lMessageLength + 8;
     const lNumberOfWords_temp2 = (lNumberOfWords_temp1 - (lNumberOfWords_temp1 % 64)) / 64;
     const lNumberOfWords = (lNumberOfWords_temp2 + 1) * 16;
-    const lWordArray = Array(lNumberOfWords - 1);
+    const lWordArray = new Array<number>(lNumberOfWords).fill(0);
     let lBytePosition = 0;
     let lByteCount = 0;
     while (lByteCount < lMessageLength) {
-      lWordCount = (lByteCount - (lByteCount % 4)) / 4;
+      const lWordCount = (lByteCount - (lByteCount % 4)) / 4;
       lBytePosition = (lByteCount % 4) * 8;
-      lWordArray[lWordCount] = lWordArray[lWordCount] | (string.charCodeAt(lByteCount) << lBytePosition);
+      lWordArray[lWordCount] = lWordArray[lWordCount] | (bytes[lByteCount] << lBytePosition);
       lByteCount++;
     }
-    lWordCount = (lByteCount - (lByteCount % 4)) / 4;
+    const lWordCount = (lByteCount - (lByteCount % 4)) / 4;
     lBytePosition = (lByteCount % 4) * 8;
     lWordArray[lWordCount] = lWordArray[lWordCount] | (0x80 << lBytePosition);
-    lWordArray[lNumberOfWords - 2] = lMessageLength << 3;
-    lWordArray[lNumberOfWords - 1] = lMessageLength >>> 29;
+    lWordArray[lNumberOfWords - 2] = (lMessageLength * 8) & 0xffffffff;
+    lWordArray[lNumberOfWords - 1] = Math.floor((lMessageLength * 8) / 0x100000000);
     return lWordArray;
   }
 
-  function wordToHex(lValue: number) {
-    let wordToHexValue = '', wordToHexValue_temp = '', lByte, lCount;
-    for (lCount = 0; lCount <= 3; lCount++) {
-      lByte = (lValue >>> (lCount * 8)) & 255;
-      wordToHexValue_temp = '0' + lByte.toString(16);
-      wordToHexValue = wordToHexValue + wordToHexValue_temp.substr(wordToHexValue_temp.length - 2, 2);
+  function wordToHex(lValue: number): string {
+    let wordToHexValue = '';
+    for (let lCount = 0; lCount <= 3; lCount++) {
+      const lByte = (lValue >>> (lCount * 8)) & 255;
+      wordToHexValue += lByte.toString(16).padStart(2, '0');
     }
     return wordToHexValue;
   }
 
-  const x = convertToWordArray(unescape(encodeURIComponent(string)));
-  let a = 0x67452301, b = 0xefcdab89, c = 0x98badcfe, d = 0x10325476;
+  const bytes = new TextEncoder().encode(string);
+  const x = convertBytesToWordArray(bytes);
+  let a = 0x67452301;
+  let b = 0xefcdab89;
+  let c = 0x98badcfe;
+  let d = 0x10325476;
+
   const S11 = 7, S12 = 12, S13 = 17, S14 = 22;
   const S21 = 5, S22 = 9, S23 = 14, S24 = 20;
   const S31 = 4, S32 = 11, S33 = 16, S34 = 23;
   const S41 = 6, S42 = 10, S43 = 15, S44 = 21;
 
   for (let k = 0; k < x.length; k += 16) {
-    const AA = a, BB = b, CC = c, DD = d;
+    const AA = a;
+    const BB = b;
+    const CC = c;
+    const DD = d;
+
     a = FF(a, b, c, d, x[k + 0], S11, 0xd76aa478);
     d = FF(d, a, b, c, x[k + 1], S12, 0xe8c7b756);
     c = FF(c, d, a, b, x[k + 2], S13, 0x242070db);

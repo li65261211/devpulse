@@ -20,10 +20,21 @@ export function formatSql(sql: string, options: SqlFormatOptions = {}): string {
 
   if (!sql.trim()) return '';
 
-  // 1. Normalize linebreaks and whitespace
-  let clean = sql.replace(/\s+/g, ' ').trim();
+  // 1. Protect comments and string literals from keyword uppercase and clause splitting
+  const literals: string[] = [];
+  // Matches /* multi-line */, -- single-line, 'strings', "strings", `backticks`
+  const masked = sql.replace(
+    /(\/\*[\s\S]*?\*\/|--.*$|'(?:''|\\'|[^'\r\n])*'|"(?:""|\\"|[^"\r\n])*"|`(?:``|\\`|[^`\r\n])*`)/gm,
+    (match) => {
+      literals.push(match);
+      return `__DEVPULSE_LITERAL_${literals.length - 1}__`;
+    }
+  );
 
-  // 2. Uppercase keywords if enabled
+  // 2. Normalize whitespace
+  let clean = masked.replace(/\s+/g, ' ').trim();
+
+  // 3. Uppercase keywords if enabled
   if (uppercaseKeywords) {
     for (const kw of SQL_KEYWORDS) {
       const regex = new RegExp(`\\b${kw}\\b`, 'gi');
@@ -31,11 +42,12 @@ export function formatSql(sql: string, options: SqlFormatOptions = {}): string {
     }
   }
 
-  // 3. Newline breaks for major clauses
+  // 4. Newline breaks for major clauses
   const majorClauses = [
     'SELECT', 'FROM', 'WHERE', 'LEFT JOIN', 'RIGHT JOIN', 'INNER JOIN',
-    'OUTER JOIN', 'JOIN', 'GROUP BY', 'ORDER BY', 'HAVING', 'LIMIT',
-    'OFFSET', 'SET', 'VALUES', 'UNION ALL', 'UNION'
+    'OUTER JOIN', 'CROSS JOIN', 'JOIN', 'GROUP BY', 'ORDER BY', 'HAVING',
+    'LIMIT', 'OFFSET', 'SET', 'VALUES', 'UNION ALL', 'UNION',
+    'INSERT INTO', 'UPDATE', 'DELETE FROM', 'CREATE TABLE', 'ALTER TABLE', 'DROP TABLE'
   ];
 
   for (const clause of majorClauses) {
@@ -43,17 +55,17 @@ export function formatSql(sql: string, options: SqlFormatOptions = {}): string {
     clean = clean.replace(regex, `\n$1`);
   }
 
-  // 4. Minor clauses (AND, OR, ON) get indent
+  // 5. Minor clauses (AND, OR, ON) get indent
   const subClauses = ['AND', 'OR', 'ON'];
   for (const sub of subClauses) {
     const regex = new RegExp(`(\\s*\\b${sub}\\b\\s+)`, 'g');
     clean = clean.replace(regex, `\n${indent}$1`);
   }
 
-  // 5. Clean up multiple empty lines
+  // 6. Clean up multiple empty lines
   const lines = clean.split('\n').map((l) => l.trim()).filter((l) => l.length > 0);
 
-  // 6. Indent lines that are not major clauses
+  // 7. Indent lines that are not major clauses
   const formattedLines: string[] = [];
   for (const line of lines) {
     const isMajor = majorClauses.some((kw) => line.startsWith(kw));
@@ -64,7 +76,14 @@ export function formatSql(sql: string, options: SqlFormatOptions = {}): string {
     }
   }
 
-  return formattedLines.join('\n');
+  let formatted = formattedLines.join('\n');
+
+  // 8. Restore protected comments and string literals
+  formatted = formatted.replace(/__DEVPULSE_LITERAL_(\d+)__/g, (_, idx) => {
+    return literals[parseInt(idx, 10)] ?? '';
+  });
+
+  return formatted;
 }
 
 export function minifySql(sql: string): string {
